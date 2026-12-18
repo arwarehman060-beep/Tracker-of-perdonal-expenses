@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard - Personal Expense Tracker</title>
+<meta name="claude:search" content="Personal Expense Tracker: a finance dashboard to record income and expenses, search, edit and delete transactions, set a monthly budget with alerts, and see monthly reports and category summaries. Comes with demo data. Web version of a C++ BSCS console project. Similar to a budget or money manager app.">
+<style>
+/* style.css - colours, typography, cards, tables, forms (desktop first).
+   Phone/tablet adjustments live in responsive.css. */
+
+:root {
+  --ink: #0d2420;          /* sidebar */
+  --ink-2: #16362f;
+  --bg: #edf1ef;
+  --card: #ffffff;
+  --text: #14201d;
+  --muted: #5b6b66;
+  --line: #d9e2de;
+  --primary: #0f766e;      /* teal */
+  --primary-dark: #0b5a54;
+  --income: #15803d;
+  --expense: #c2410c;
+  --warn: #b45309;
+  --radius: 12px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; margin-bottom: 14px; }
+h2 small { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: .8rem; }
+h3 { font-size: .9rem; margin: 18px 0 8px; color: var(--muted); font-weight: 600; }
+p { margin: 0 0 10px; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+.muted { color: var(--muted); }
+.pos { color: var(--income); } .neg { color: var(--expense); }
+.row { display: flex; gap: 8px; align-items: center; } .row > input { flex: 1; min-width: 0; }
+.row.wrap { flex-wrap: wrap; } .row.end { justify-content: flex-end; margin-top: 14px; }
+
+/* ---------- layout ---------- */
+.shell { display: flex; min-height: 100vh; }
+.sidebar { width: 250px; flex: none; background: var(--ink); color: #cfe3dd; padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 1.05rem; text-decoration: none; padding: 4px 8px 18px; }
+.brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--primary); display: grid; place-items: center; font-size: 1.1rem; }
+.sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+.sidebar nav button { display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; font: inherit; padding: 9px 10px; border-radius: 8px; cursor: pointer; text-align: left; }
+.sidebar nav button i { font-style: normal; font-size: .72rem; width: 24px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--ink-2); color: #8fc5b8; flex: none; }
+.sidebar nav button:hover { background: var(--ink-2); }
+.sidebar nav button.active { background: #fff; color: var(--ink); font-weight: 600; }
+.sidebar nav button.active i { background: var(--primary); color: #fff; }
+.main { flex: 1; min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(237,241,239,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.topbar h1 { font-size: 1.25rem; flex: 1; }
+.menu-btn { display: none; }
+.user-chip { background: var(--card); border: 1px solid var(--line); padding: 5px 12px; border-radius: 99px; font-size: .85rem; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-size: .78rem; padding: 4px 10px; border-radius: 99px; font-weight: 600; background: #e5e7eb; }
+.badge.ok { background: #d1fae5; color: #065f46; } .badge.warn { background: #fef3c7; color: #92400e; }
+.content { padding: 24px 28px 48px; max-width: 1180px; }
+
+/* ---------- cards ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; }
+.card.narrow { max-width: 560px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.cards .card { margin: 0; }
+.stat { border-left: 4px solid var(--line); }
+.stat.income { border-left-color: var(--income); } .stat.expense { border-left-color: var(--expense); }
+.stat .label { display: block; font-size: .82rem; color: var(--muted); }
+.stat strong { font-size: 1.45rem; letter-spacing: -0.02em; word-break: break-word; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-2 .card { margin-bottom: 0; } .grid-2 { margin-bottom: 16px; }
+
+/* ---------- alerts ---------- */
+.alert { border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; border: 1px solid; display: grid; gap: 2px; }
+.alert small { opacity: .8; }
+.alert.danger { background: #fff1ec; border-color: #f3b9a3; color: #8a2b0a; }
+.alert.warn { background: #fef6e0; border-color: #f0d28a; color: #7c4a03; }
+.alert.ok { background: #e8f6ee; border-color: #b4dfc4; color: #14532d; }
+.alert.info { background: #eaf4f2; border-color: #c4dfda; color: var(--primary-dark); }
+#addAlert .alert, .card .alert { margin: 14px 0 0; }
+
+/* ---------- budget gauge ---------- */
+.gauge-wrap { display: flex; align-items: center; gap: 20px; }
+.gauge { width: 130px; height: 130px; border-radius: 50%; background: #e3e9e6; display: grid; place-items: center; flex: none; }
+.gauge-in { width: 96px; height: 96px; border-radius: 50%; background: var(--card); display: grid; place-content: center; text-align: center; }
+.gauge-in b { font-size: 1.25rem; } .gauge-in span { font-size: .7rem; color: var(--muted); }
+
+/* ---------- bars and chart ---------- */
+.bar-row { margin-bottom: 12px; } .bar-top { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; margin-bottom: 4px; }
+.bar { height: 9px; background: #e6ece9; border-radius: 9px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--primary); border-radius: 9px; }
+.chart { width: 100%; height: auto; } .chart text { font-size: 11px; fill: var(--muted); } .chart .axis { stroke: var(--line); }
+.c-inc { fill: var(--income); background: var(--income); } .c-exp { fill: var(--expense); background: var(--expense); }
+.legend { font-size: .82rem; color: var(--muted); margin: 6px 0 0; } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 5px 0 10px; } .legend i:first-child { margin-left: 0; }
+.recent { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.recent:last-child { border: 0; } .recent small { display: block; color: var(--muted); } .recent span { font-weight: 600; white-space: nowrap; }
+.total-line { margin-top: 14px; }
+.empty { color: var(--muted); padding: 14px 0; }
+
+/* ---------- tables ---------- */
+.table-wrap { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tbl th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tbody tr:hover { background: #f6faf8; }
+.num { text-align: right; white-space: nowrap; } .tbl th.num { text-align: right; }
+.actions { white-space: nowrap; text-align: right; }
+.pill { font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 99px; }
+.pill.income { background: #dcf5e5; color: #166534; } .pill.expense { background: #fde4da; color: #9a3412; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; } .toolbar h2 { margin: 0; }
+
+/* ---------- forms and buttons ---------- */
+label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 14px; }
+input, select { width: 100%; font: inherit; font-weight: 400; padding: 10px 12px; margin-top: 5px; border: 1px solid #b9c7c2; border-radius: 9px; background: #fff; color: var(--text); }
+.row input, .row select { margin-top: 0; }
+input:focus, select:focus { border-color: var(--primary); }
+.error, em.error { color: #b91c1c; font-size: .82rem; font-style: normal; font-weight: 500; display: block; margin: 4px 0 0; }
+p.error:empty, em.error:empty { display: none; }
+.success { color: var(--income); font-weight: 600; margin-top: 10px; }
+.btn { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 9px; padding: 10px 18px; cursor: pointer; transition: background .15s; white-space: nowrap; }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn.primary { background: var(--primary); color: #fff; } .btn.primary:hover:not(:disabled) { background: var(--primary-dark); }
+.btn.ghost { background: #fff; border-color: #b9c7c2; color: var(--text); } .btn.ghost:hover { background: #f1f6f4; }
+.btn.danger { background: #b91c1c; color: #fff; }
+.btn.danger-ghost { background: #fff; border-color: #efc2b3; color: #b3360b; }
+.btn.small { padding: 5px 10px; font-size: .82rem; margin-left: 4px; }
+.btn.big { padding: 13px 24px; font-size: 1rem; text-decoration: none; display: inline-block; }
+.link { background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; }
+.icon-btn { background: #fff; border: 1px solid var(--line); border-radius: 9px; width: 40px; height: 40px; font-size: 1.1rem; cursor: pointer; }
+.segmented { display: inline-flex; background: #e3eae7; border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+.segmented button { border: 0; background: none; font: inherit; font-weight: 600; padding: 8px 20px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.segmented button.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#addForm.is-income + #addAlert, #addForm.is-income { --accent: var(--income); }
+#addForm.is-expense { --accent: var(--expense); }
+#addForm .btn.primary { background: var(--accent, var(--primary)); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; padding: 7px 14px; border-radius: 99px; border: 1px solid; cursor: pointer; background: #fff; }
+.chip.income { border-color: #9fd6b3; color: #166534; } .chip.expense { border-color: #efbea9; color: #9a3412; }
+.chip:hover { background: #f4f8f6; }
+#importBox label { font-weight: 500; margin-top: 10px; }
+
+/* ---------- modal + toast ---------- */
+dialog { border: 0; border-radius: 14px; padding: 22px; width: min(480px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.3); color: var(--text); }
+dialog::backdrop { background: rgba(8,24,20,.55); }
+dialog h2 { margin-bottom: 14px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); background: #14201d; color: #fff; padding: 11px 20px; border-radius: 10px; opacity: 0; pointer-events: none; transition: .25s; z-index: 50; max-width: 90vw; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); } .toast.ok { background: #0f6b3a; } .toast.warn { background: #92400e; }
+
+/* ---------- home page ---------- */
+body.home { background: var(--ink); color: #e4f1ed; }
+.home-top { display: flex; justify-content: space-between; align-items: center; padding: 18px clamp(18px, 6vw, 72px); }
+.home .brand.static { padding: 0; }
+.hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; padding: 40px clamp(18px, 6vw, 72px) 56px; }
+.hero h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -0.03em; margin: 6px 0 14px; color: #fff; }
+.lead { font-size: 1.08rem; color: #b6cfc8; max-width: 52ch; margin-bottom: 24px; }
+.home .muted { color: #8fb0a7; }
+.home .btn.ghost { background: transparent; color: #e4f1ed; border-color: #3f6b61; } .home .btn.ghost:hover { background: var(--ink-2); }
+.ledger { color: var(--text); background: #fbfdfc repeating-linear-gradient(transparent 0 33px, #dbe7e2 33px 34px); padding: 26px; position: relative; box-shadow: 0 24px 50px rgba(0,0,0,.35); }
+.ledger::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: #efb6a2; }
+.ledger h2, .ledger p { padding-left: 14px; } .ledger .muted { color: var(--muted); }
+.ledger dl { margin: 10px 0 14px 14px; } .ledger dl div { display: flex; justify-content: space-between; padding: 7px 0; }
+.ledger dt { color: var(--muted); } .ledger dd { margin: 0; font-weight: 700; font-size: 1.15rem; }
+.ledger .total { border-top: 2px solid var(--text); margin-top: 6px; } .ledger .pos { color: var(--income); } .ledger .neg { color: var(--expense); }
+.modules { background: #f4f7f6; color: var(--text); padding: 48px clamp(18px, 6vw, 72px); }
+.modules h2 { font-size: 1.4rem; margin-bottom: 20px; }
+.module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.module-grid div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 2px; }
+.module-grid i { font-style: normal; font-size: .75rem; font-weight: 700; color: var(--primary); } .module-grid span { color: var(--muted); font-size: .85rem; }
+.home-foot { padding: 22px clamp(18px, 6vw, 72px); }
+
+.stack { padding: 44px clamp(18px, 6vw, 72px) 20px; background: var(--ink); }
+.stack h2 { color: #fff; font-size: 1.4rem; margin-bottom: 18px; }
+.stack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.stack-grid div { border: 1px solid #2c5248; border-radius: 10px; padding: 16px; display: grid; gap: 4px; }
+.stack-grid b { color: #fff; } .stack-grid span { color: #9fbdb5; font-size: .9rem; }
+.stack-grid .cpp { background: var(--primary); border-color: var(--primary); } .stack-grid .cpp span { color: #e6fbf7; }
+
+/* responsive.css - makes the layout work on laptops, tablets and Android phones.
+   "@media (max-width: ...)" means: apply these rules only on screens narrower than that. */
+
+@media (max-width: 1100px) {
+  .cards { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Tablet and phone: sidebar becomes a slide-in drawer */
+@media (max-width: 860px) {
+  .sidebar { position: fixed; z-index: 30; left: 0; top: 0; transform: translateX(-100%); transition: transform .25s; width: 270px; }
+  body.nav-open .sidebar { transform: none; }
+  .backdrop { display: none; position: fixed; inset: 0; background: rgba(8,24,20,.5); z-index: 20; }
+  body.nav-open .backdrop { display: block; }
+  .menu-btn { display: block; }
+  .topbar { padding: 10px 14px; }
+  .content { padding: 16px 14px 40px; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 16px; }
+}
+
+/* Phone: tables turn into stacked cards (each cell shows its own label) */
+@media (max-width: 640px) {
+  .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat strong { font-size: 1.15rem; }
+  .user-chip { display: none; }
+  .topbar h1 { font-size: 1.05rem; }
+  .card { padding: 14px; }
+  .gauge-wrap { flex-direction: column; align-items: flex-start; }
+  .tbl thead { display: none; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl tr { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-bottom: 10px; }
+  .tbl td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 5px 0; text-align: right; }
+  .tbl td[data-label]::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; }
+  .tbl td.actions { justify-content: flex-end; padding-top: 8px; }
+  .tbl td.actions::before { content: none; }
+  .row.wrap > * { flex: 1 1 100%; }
+  .toolbar { flex-wrap: wrap; }
+  .btn { padding: 12px 16px; }          /* bigger touch targets */
+  input, select { font-size: 16px; }    /* stops Android/iOS from zooming into inputs */
+  .btn.big { width: 100%; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* published-page extras: safe areas */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+.topbar{top:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+
+</style>
+</head>
+<body data-page="dashboard">
+
+<div class="shell">
+  <!-- ===== SIDEBAR: one link per option of the C++ main menu ===== -->
+  <aside class="sidebar" id="sidebar" aria-label="Main menu">
+    <a class="brand" href="#dashboard" onclick="showView('dashboard');return false"><span class="brand-mark">₨</span><span>Expense Tracker</span></a>
+    <nav id="nav">
+      <button data-view="dashboard"><i>11</i>Summary &amp; Alerts</button>
+      <button data-view="profile"><i>1</i>User Profile</button>
+      <button data-view="add" data-type="Income"><i>2</i>Add Income</button>
+      <button data-view="add" data-type="Expense"><i>3</i>Add Expense</button>
+      <button data-view="transactions"><i>4</i>All Transactions</button>
+      <button data-view="search"><i>5</i>Search</button>
+      <button data-action="edit"><i>6</i>Edit Transaction</button>
+      <button data-action="delete"><i>7</i>Delete Transaction</button>
+      <button data-view="categories"><i>8</i>Categories</button>
+      <button data-view="budget"><i>9</i>Monthly Budget</button>
+      <button data-view="report"><i>10</i>Monthly Report</button>
+      <button data-view="category"><i>12</i>Category Summary</button>
+      <button data-view="save"><i>13</i>Save &amp; Exit</button>
+    </nav>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+      <h1 id="pageTitle">Summary</h1>
+      <span class="badge" id="modeBadge">…</span>
+      <span class="user-chip" id="userChip">User</span>
+    </header>
+
+    <main class="content">
+
+      <!-- ========== 11. SUMMARY & BUDGET ALERTS ========== -->
+      <section class="view" id="view-dashboard">
+        <div id="dashAlert"></div>
+        <div class="cards">
+          <div class="card stat income"><span class="label">Income this month</span><strong id="dIncome">0</strong></div>
+          <div class="card stat expense"><span class="label">Expenses this month</span><strong id="dExpense">0</strong></div>
+          <div class="card stat"><span class="label">Balance</span><strong id="dBalance">0</strong></div>
+          <div class="card stat"><span class="label">Savings rate</span><strong id="dSavings">-</strong></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Budget used <small id="dMonth"></small></h2>
+            <div class="gauge-wrap">
+              <div class="gauge" id="gauge"><div class="gauge-in"><b id="gaugePct">-</b><span>of budget</span></div></div>
+              <p id="gaugeText" class="muted"></p>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Expenses by category</h2>
+            <div id="dCategory"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h2>Income vs expenses by month</h2><div id="dChart"></div></div>
+          <div class="card"><h2>Recent transactions</h2><div id="dRecent"></div></div>
+        </div>
+      </section>
+
+      <!-- ========== 1. USER PROFILE ========== -->
+      <section class="view" id="view-profile" hidden>
+        <div class="card narrow">
+          <h2>User profile</h2>
+          <p class="muted">Leave a field empty to keep its current value.</p>
+          <form id="profileForm" novalidate>
+            <label>Name <input id="pName" maxlength="50" autocomplete="off"></label>
+            <label>Currency (Rs, $, EUR) <input id="pCurrency" maxlength="10" autocomplete="off"></label>
+            <p class="error" id="profileError" role="alert"></p>
+            <button class="btn primary" type="submit">Update profile</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ========== 2 & 3. ADD INCOME / ADD EXPENSE ========== -->
+      <section class="view" id="view-add" hidden>
+        <div class="card narrow">
+          <h2 id="addTitle">Add income</h2>
+          <div class="segmented" id="typeSwitch">
+            <button type="button" data-type="Income">Income</button>
+            <button type="button" data-type="Expense">Expense</button>
+          </div>
+          <p class="muted">Transaction ID: <b id="nextId">1</b></p>
+          <form id="addForm" novalidate>
+            <label>Amount <input id="aAmount" inputmode="decimal" placeholder="e.g. 1500" autocomplete="off"><em class="error" data-for="amount"></em></label>
+            <label>Category (see Categories)
+              <input id="aCategory" list="catList" maxlength="40" placeholder="e.g. Food" autocomplete="off"><em class="error" data-for="category"></em>
+            </label>
+            <datalist id="catList"></datalist>
+            <label>Date (DD-MM-YYYY)
+              <span class="row"><input id="aDate" inputmode="numeric" placeholder="05-03-2026" autocomplete="off"><button type="button" class="btn ghost" id="todayBtn">Today</button></span>
+              <em class="error" data-for="date"></em>
+            </label>
+            <label>Description (optional) <input id="aDesc" maxlength="200" autocomplete="off"><em class="error" data-for="description"></em></label>
+            <p class="error" id="addError" role="alert"></p>
+            <button class="btn primary" type="submit" id="addSubmit">Add income</button>
+          </form>
+          <div id="addAlert"></div>
+        </div>
+      </section>
+
+      <!-- ========== 4. VIEW ALL TRANSACTIONS ========== -->
+      <section class="view" id="view-transactions" hidden>
+        <div class="cards" id="tStats"></div>
+        <div class="card">
+          <div class="toolbar">
+            <h2>All transactions</h2>
+            <select id="tFilter" aria-label="Filter by type">
+              <option value="">All types</option><option>Income</option><option>Expense</option>
+            </select>
+          </div>
+          <div id="tTable"></div>
+        </div>
+      </section>
+
+      <!-- ========== 5. SEARCH ========== -->
+      <section class="view" id="view-search" hidden>
+        <div class="card">
+          <h2>Search transactions</h2>
+          <form id="searchForm" class="row wrap" novalidate>
+            <select id="sMode" aria-label="Search by">
+              <option value="1">By ID</option><option value="2">By Category</option>
+              <option value="3">By Month (MM-YYYY)</option><option value="4">By Keyword (description)</option>
+            </select>
+            <input id="sValue" placeholder="Enter ID" autocomplete="off">
+            <button class="btn primary" type="submit">Search</button>
+          </form>
+          <p class="error" id="searchError" role="alert"></p>
+          <div id="sResults"></div>
+        </div>
+      </section>
+
+      <!-- ========== 8. CATEGORIES ========== -->
+      <section class="view" id="view-categories" hidden>
+        <div class="card">
+          <h2>Suggested categories</h2>
+          <p class="muted">Tap a category to use it. You can also type your own (not case-sensitive).</p>
+          <h3>Income</h3><div class="chips" id="chipsIncome"></div>
+          <h3>Expense</h3><div class="chips" id="chipsExpense"></div>
+        </div>
+        <div class="card"><h2>Categories in your data</h2><div id="catUsed"></div></div>
+      </section>
+
+      <!-- ========== 9. MONTHLY BUDGET ========== -->
+      <section class="view" id="view-budget" hidden>
+        <div class="card narrow">
+          <h2>Monthly budget</h2>
+          <p>Current budget: <b id="budgetNow">Not set</b></p>
+          <form id="budgetForm" novalidate>
+            <label>New monthly budget (0 to disable) <input id="bAmount" inputmode="decimal" autocomplete="off"></label>
+            <p class="error" id="budgetError" role="alert"></p>
+            <button class="btn primary" type="submit">Save budget</button>
+          </form>
+          <p class="muted">Alerts: a warning at 80% of the budget, an alert when it is reached or exceeded.</p>
+        </div>
+      </section>
+
+      <!-- ========== 10. MONTHLY REPORT ========== -->
+      <section class="view" id="view-report" hidden>
+        <div class="card">
+          <h2>Monthly report</h2>
+          <form id="reportForm" class="row wrap" novalidate>
+            <input id="rMonth" placeholder="MM-YYYY (empty = this month)" autocomplete="off">
+            <button class="btn primary" type="submit">Show report</button>
+            <button class="btn ghost" type="button" id="allMonthsBtn">All months</button>
+          </form>
+          <p class="error" id="reportError" role="alert"></p>
+        </div>
+        <div id="reportOut"></div>
+      </section>
+
+      <!-- ========== 12. CATEGORY-WISE EXPENSE SUMMARY ========== -->
+      <section class="view" id="view-category" hidden>
+        <div class="card"><h2>Category-wise expenses</h2><div id="catSummary"></div></div>
+      </section>
+
+      <!-- ========== 13. SAVE AND EXIT ========== -->
+      <section class="view" id="view-save" hidden>
+        <div class="card narrow">
+          <h2>Save and exit</h2>
+          <p id="saveInfo" class="muted"></p>
+          <button class="btn primary" id="saveExitBtn">Save and exit</button>
+          <p class="success" id="saveMsg" role="status"></p>
+        </div>
+        <div class="card narrow">
+          <h2>Demo and reset <small>extra feature</small></h2>
+          <p class="muted">Fill the app with sample data for the exhibition, or start again from zero.</p>
+          <div class="row wrap">
+            <button class="btn ghost" id="demoSave">Load demo data</button>
+            <button class="btn danger-ghost btn" id="clearAll">Delete all transactions</button>
+          </div>
+        </div>
+        <div class="card narrow" hidden>
+          <h2>Backup files <small>extra feature</small></h2>
+          <p class="muted">Files use the same text format as your C++ program, so the console version can read them.</p>
+          <div class="row wrap">
+            <button class="btn ghost" id="expTx">Download transactions.txt</button>
+            <button class="btn ghost" id="expProf">Download profile.txt</button>
+          </div>
+          <div id="importBox">
+            <h3>Import (browser mode)</h3>
+            <label>transactions.txt <input type="file" id="impTx" accept=".txt"></label>
+            <label>profile.txt (optional) <input type="file" id="impProf" accept=".txt"></label>
+            <button class="btn ghost" id="impBtn">Import files</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ===== MODAL: Edit (6) ===== -->
+<dialog id="editDlg">
+  <form id="editForm" novalidate>
+    <h2>Edit transaction</h2>
+    <label>Transaction ID
+      <span class="row"><input id="eId" inputmode="numeric" autocomplete="off"><button type="button" class="btn ghost" id="eLoad">Load</button></span>
+    </label>
+    <div id="eBody" hidden>
+      <p class="muted">Current record: <span id="eCurrent"></span><br>Leave a field empty to keep the current value.</p>
+      <label>New amount <input id="eAmount" inputmode="decimal" autocomplete="off"><em class="error" data-for="amount"></em></label>
+      <label>New category <input id="eCategory" list="catList" maxlength="40" autocomplete="off"><em class="error" data-for="category"></em></label>
+      <label>New date (DD-MM-YYYY) <input id="eDate" autocomplete="off"><em class="error" data-for="date"></em></label>
+      <label>New description <input id="eDesc" maxlength="200" autocomplete="off"><em class="error" data-for="description"></em></label>
+    </div>
+    <p class="error" id="editError" role="alert"></p>
+    <div class="row end">
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn primary" id="eSave" hidden>Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== MODAL: Delete (7) ===== -->
+<dialog id="delDlg">
+  <form id="delForm" novalidate>
+    <h2>Delete transaction</h2>
+    <label>Transaction ID
+      <span class="row"><input id="dId" inputmode="numeric" autocomplete="off"><button type="button" class="btn ghost" id="dLoad">Find</button></span>
+    </label>
+    <div id="dBody" hidden>
+      <p>Confirm deletion? <b id="dCurrent"></b></p>
+    </div>
+    <p class="error" id="delError" role="alert"></p>
+    <div class="row end">
+      <button type="button" class="btn ghost" data-close>No, cancel</button>
+      <button type="submit" class="btn danger" id="dConfirm" hidden>Yes, delete</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* core.js
+ * JavaScript PORT of the logic in main.cpp (same function names where possible).
+ * These are "pure" functions: they only take values and return values,
+ * they do not touch the page. That makes them easy to test and explain.
+ */
+"use strict";
+
+const INCOME = "Income";
+const EXPENSE = "Expense";
+const SUGGESTED = {            // from manageCategories()
+  Income: ["Salary", "Freelance", "Investment", "Gift", "Other"],
+  Expense: ["Food", "Transport", "Education", "Rent", "Utilities", "Shopping", "Health", "Entertainment"]
+};
+const LIMITS = { category: 40, description: 200, name: 50, currency: 10 };
+
+// ---------- helpers: trim, toLower, normalizeCategory, money ----------
+const trim = (s) => String(s == null ? "" : s).trim();
+const toLower = (s) => String(s).toLowerCase();
+function normalizeCategory(s) {
+  const r = toLower(trim(s));
+  return r ? r[0].toUpperCase() + r.slice(1) : r;
+}
+function money(v, currency) {                       // money() in C++
+  return currency + " " + (Math.round(v * 100) / 100).toFixed(2);
+}
+const round2 = (v) => Math.round(v * 100) / 100;
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// ---------- parseAmount ----------
+// Returns a number, or null when the text is not a valid amount (0 <= a < 1e12).
+function parseAmount(s) {
+  s = trim(s);
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return null;
+  const a = Number(s);
+  return Number.isFinite(a) && a >= 0 && a < 1e12 ? a : null;
+}
+
+// ---------- dates: parseDate, validDate, normalizeDate, getMonth ... ----------
+function parseDate(s) {
+  const m = /^\s*(\d+)\s*-\s*(\d+)\s*-\s*(\d+)\s*$/.exec(String(s));
+  return m ? { d: +m[1], m: +m[2], y: +m[3] } : null;
+}
+function validDate(s) {
+  const p = parseDate(s);
+  if (!p) return false;
+  const { d, m, y } = p;
+  if (y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1) return false;
+  const days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (m === 2 && (y % 400 === 0 || (y % 4 === 0 && y % 100 !== 0))) days[1] = 29;
+  return d <= days[m - 1];
+}
+function normalizeDate(s) {
+  const p = parseDate(s);
+  return p ? pad2(p.d) + "-" + pad2(p.m) + "-" + p.y : s;
+}
+function getMonth(s) {                               // "05-03-2026" -> "03-2026"
+  const p = parseDate(s);
+  return p ? pad2(p.m) + "-" + p.y : "";
+}
+function normalizeMonth(s) {                         // returns "" when invalid
+  const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(String(s));
+  if (!m) return "";
+  const mo = +m[1], y = +m[2];
+  if (mo < 1 || mo > 12 || y < 1900 || y > 9999) return "";
+  return pad2(mo) + "-" + y;
+}
+function currentMonth() {
+  const n = new Date();
+  return pad2(n.getMonth() + 1) + "-" + n.getFullYear();
+}
+function todayDate() {
+  const n = new Date();
+  return pad2(n.getDate()) + "-" + pad2(n.getMonth() + 1) + "-" + n.getFullYear();
+}
+const monthKey = (m) => parseInt(m.slice(3), 10) * 100 + parseInt(m.slice(0, 2), 10);
+
+// ---------- totals and budget (calculateTotal, budgetAlert) ----------
+function calculateTotal(transactions, type, month) {
+  let total = 0;
+  for (const t of transactions)
+    if (t.type === type && getMonth(t.date) === month) total += t.amount;
+  return round2(total);
+}
+// C++ budgetAlert() prints text; here we return the data and let the UI draw it.
+function budgetStatus(transactions, budget, month) {
+  if (budget <= 0) return null;
+  const e = calculateTotal(transactions, EXPENSE, month);
+  const state = e >= budget ? "exceeded" : e >= budget * 0.8 ? "warning" : "ok";
+  return { month, expenses: e, budget, percent: (e / budget) * 100, state,
+           over: round2(e - budget), remaining: round2(budget - e) };
+}
+
+// ---------- validation shared by add / edit forms ----------
+// Returns { errors: {field: message}, clean: {...} }.  For edits, empty = keep current.
+function validateTransaction(input, isEdit) {
+  const errors = {}, clean = {};
+  const amt = trim(input.amount), cat = trim(input.category);
+  const date = trim(input.date), desc = trim(input.description);
+  if (amt || !isEdit) {
+    const a = parseAmount(amt);
+    if (a === null || round2(a) <= 0) errors.amount = "Enter a valid positive number.";
+    else clean.amount = round2(a);
+  }
+  if (cat || !isEdit) {
+    if (!cat) errors.category = "This field cannot be empty.";
+    else if (cat.length > LIMITS.category) errors.category = "Category is too long (max " + LIMITS.category + ").";
+    else clean.category = normalizeCategory(cat);
+  }
+  if (date || !isEdit) {
+    if (!validDate(date)) errors.date = "Invalid date! Use DD-MM-YYYY (e.g. 05-03-2026).";
+    else clean.date = normalizeDate(date);
+  }
+  if (desc) {
+    if (desc.length > LIMITS.description) errors.description = "Description is too long (max " + LIMITS.description + ").";
+    else clean.description = desc;
+  } else if (!isEdit) clean.description = "";
+  return { errors, clean };
+}
+
+// ---------- reports ----------
+function allMonths(transactions) {                   // months that have data, oldest first
+  const ms = [];
+  for (const t of transactions) {
+    const m = getMonth(t.date);
+    if (!ms.includes(m)) ms.push(m);
+  }
+  return ms.sort((a, b) => monthKey(a) - monthKey(b));
+}
+function monthReport(transactions, month) {
+  const inc = calculateTotal(transactions, INCOME, month);
+  const exp = calculateTotal(transactions, EXPENSE, month);
+  return { month, income: inc, expenses: exp, balance: round2(inc - exp),
+           savingsRate: inc > 0 ? ((inc - exp) / inc) * 100 : null,
+           items: transactions.filter((t) => getMonth(t.date) === month) };
+}
+function categorySummary(transactions) {             // categorySummary() in C++
+  const map = new Map();
+  let all = 0;
+  for (const t of transactions) {
+    if (t.type !== EXPENSE) continue;
+    all += t.amount;
+    const key = toLower(t.category);
+    if (!map.has(key)) map.set(key, { category: t.category, total: 0 });
+    map.get(key).total += t.amount;
+  }
+  const rows = [...map.values()].sort((a, b) => b.total - a.total)
+    .map((r) => ({ ...r, total: round2(r.total), percent: (r.total / all) * 100 }));
+  return { rows, total: round2(all) };
+}
+function totals(transactions) {                      // viewTransactions() totals
+  let inc = 0, exp = 0;
+  for (const t of transactions) (t.type === INCOME ? (inc += t.amount) : (exp += t.amount));
+  return { income: round2(inc), expenses: round2(exp), balance: round2(inc - exp), records: transactions.length };
+}
+// searchTransaction(): mode 1 = ID, 2 = category, 3 = month, 4 = keyword
+function searchTransactions(transactions, mode, value) {
+  const key = toLower(trim(value));
+  return transactions.filter((t) =>
+    mode === 1 ? t.id === parseInt(value, 10)
+    : mode === 2 ? toLower(t.category).includes(key)
+    : mode === 3 ? getMonth(t.date) === value
+    : toLower(t.description).includes(key));
+}
+function generateID(transactions) {
+  return transactions.reduce((h, t) => Math.max(h, t.id), 0) + 1;
+}
+
+/* storage.js
+ * Data saving and loading  (= saveData() / loadData() in main.cpp).
+ *
+ * Three modes, chosen automatically when the page opens (best one first):
+ *   "server" -> the C++ program (cpp/server.cpp) owns the data and the files
+ *               transactions.txt / profile.txt. JavaScript talks to it with fetch().
+ *   "wasm"   -> the SAME C++ code compiled to WebAssembly (tracker.js + tracker.wasm)
+ *               runs inside the browser. Works on GitHub Pages. The text that
+ *               saveData() produces is kept in localStorage.
+ *   "local"  -> neither found (e.g. tracker.wasm not built yet): the logic runs in the
+ *               JavaScript port (core.js) and saves in the browser. Badge says so honestly.
+ *
+ * Every method returns a Promise of { ok: true } or { ok: false, error: "message" }.
+ */
+"use strict";
+
+const Store = {
+  mode: "local",
+  state: { profile: { name: "Default User", currency: "Rs", monthlyBudget: 0 }, transactions: [] },
+  LS_KEY: "personal-expense-tracker.v1",   // local (JavaScript) mode
+  LS_TX: "pet.cpp.transactions", LS_PROFILE: "pet.cpp.profile",   // wasm mode: main.cpp file texts
+  wasm: null,
+
+  _loadScript(src, ms) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      const timer = setTimeout(() => reject(new Error("timeout")), ms);
+      el.src = src;
+      el.onload = () => { clearTimeout(timer); resolve(); };
+      el.onerror = () => { clearTimeout(timer); reject(new Error("not found")); };
+      document.head.appendChild(el);
+    });
+  },
+  _cc(name, args) {                        // call an exported C++ function
+    return this.wasm.ccall(name, "string", args.map(() => "string"), args);
+  },
+  async _initWasm() {
+    return false;      // browsers block .wasm from file://
+    try {
+      await this._loadScript("tracker.js", 8000);
+      this.wasm = await createTracker();                   // downloads and starts tracker.wasm
+      let tx = "", pf = "";
+      try { tx = localStorage.getItem(this.LS_TX) || ""; pf = localStorage.getItem(this.LS_PROFILE) || ""; } catch (e) {}
+      this.wasm.ccall("tracker_import", "number", ["string", "string"], [tx, pf]);   // loadData()
+      this.state = JSON.parse(this._cc("tracker_call", ["GET", "/api/data", ""])).data;
+      return true;
+    } catch (e) { this.wasm = null; return false; }
+  },
+  _persistWasm() {                         // saveData(): store the text written by C++
+    try {
+      localStorage.setItem(this.LS_TX, this._cc("tracker_export_tx", []));
+      localStorage.setItem(this.LS_PROFILE, this._cc("tracker_export_profile", []));
+      return { ok: true };
+    } catch (e) { return { ok: false, error: "Error saving data! (browser storage is blocked or full)" }; }
+  },
+
+  // ----- loadData() -----
+  async init() {
+    try {
+      throw new Error("published page: no C++ server");
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 1500);
+      const res = await fetch("/api/data", { cache: "no-store", signal: ctl.signal });
+      clearTimeout(timer);
+      const json = res.ok ? await res.json() : null;
+      if (json && json.ok) {
+        this.mode = "server";
+        this.state = json.data;
+        return;
+      }
+    } catch (e) { /* no C++ server reachable -> try WebAssembly */ }
+    if (await this._initWasm()) { this.mode = "wasm"; return; }
+    this.mode = "local";
+    try {
+      const raw = localStorage.getItem(this.LS_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && s.profile && Array.isArray(s.transactions)) this.state = s;
+      }
+    } catch (e) { /* corrupted or blocked storage: start empty */ }
+  },
+
+  // ----- saveData() (local mode) -----
+  _saveLocal() {
+    try { localStorage.setItem(this.LS_KEY, JSON.stringify(this.state)); return { ok: true }; }
+    catch (e) { return { ok: false, error: "Error saving data! (browser storage is blocked or full)" }; }
+  },
+
+  // ----- talk to the C++ server -----
+  async _post(path, fields) {
+    if (this.mode === "wasm") {            // same request, but answered by C++ inside the browser
+      const json = JSON.parse(this._cc("tracker_call", ["POST", path, new URLSearchParams(fields).toString()]));
+      if (!json.ok) return { ok: false, error: json.error };
+      this.state = json.data;
+      return this._persistWasm();
+    }
+    try {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(fields).toString()
+      });
+      const json = await res.json();
+      if (json.ok) { this.state = json.data; return { ok: true }; }
+      return { ok: false, error: json.error };
+    } catch (e) {
+      return { ok: false, error: "Cannot reach the C++ server. Is it still running?" };
+    }
+  },
+
+  // ----- the operations used by the UI -----
+  async addTransaction(type, input) {                        // addTransaction()
+    const v = validateTransaction(input, false);
+    if (Object.keys(v.errors).length) return { ok: false, errors: v.errors, error: Object.values(v.errors)[0] };
+    if (this.mode !== "local") return this._post("/api/transactions", { type, ...v.clean });
+    this.state.transactions.push({ id: generateID(this.state.transactions), type, ...v.clean });
+    return this._saveLocal();
+  },
+  async editTransaction(id, input) {                         // editTransaction()
+    const v = validateTransaction(input, true);
+    if (Object.keys(v.errors).length) return { ok: false, errors: v.errors, error: Object.values(v.errors)[0] };
+    if (this.mode !== "local") return this._post("/api/transactions/edit", { id, ...v.clean });
+    const t = this.state.transactions.find((x) => x.id === id);
+    if (!t) return { ok: false, error: "Transaction ID not found." };
+    Object.assign(t, v.clean);
+    return this._saveLocal();
+  },
+  async deleteTransaction(id) {                              // deleteTransaction()
+    if (this.mode !== "local") return this._post("/api/transactions/delete", { id });
+    const i = this.state.transactions.findIndex((x) => x.id === id);
+    if (i < 0) return { ok: false, error: "Transaction not found." };
+    this.state.transactions.splice(i, 1);
+    return this._saveLocal();
+  },
+  async saveProfile(name, currency) {                        // manageProfile(): empty = keep
+    name = trim(name); currency = trim(currency);
+    if (name.length > LIMITS.name) return { ok: false, error: "Name is too long (max " + LIMITS.name + ")." };
+    if (currency.length > LIMITS.currency) return { ok: false, error: "Currency is too long (max " + LIMITS.currency + ")." };
+    if (this.mode !== "local") return this._post("/api/profile", { name, currency });
+    if (name) this.state.profile.name = name;
+    if (currency) this.state.profile.currency = currency;
+    return this._saveLocal();
+  },
+  async saveBudget(text) {                                   // setBudget(): 0 disables
+    const a = parseAmount(text);
+    if (a === null) return { ok: false, error: "Enter a valid non-negative number." };
+    if (this.mode !== "local") return this._post("/api/budget", { budget: round2(a) });
+    this.state.profile.monthlyBudget = round2(a);
+    return this._saveLocal();
+  },
+  async saveNow() {                                          // menu option 13 "Save and Exit"
+    if (this.mode === "wasm") return this._persistWasm();
+    if (this.mode === "server") {                            // server already saved after each change
+      try { const r = await fetch("/api/data", { cache: "no-store" }); return { ok: r.ok }; }
+      catch (e) { return { ok: false, error: "Cannot reach the C++ server." }; }
+    }
+    return this._saveLocal();
+  },
+
+  // ----- files in the SAME text format that main.cpp writes (quoted() style) -----
+  quoted(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; },
+  exportTransactionsText() {
+    if (this.mode === "wasm") return this._cc("tracker_export_tx", []);   // real C++ saveData() output
+    const lines = [String(this.state.transactions.length)];
+    for (const t of this.state.transactions)
+      lines.push([t.id, this.quoted(t.type), t.amount.toFixed(2), this.quoted(t.category),
+                  this.quoted(t.date), this.quoted(t.description)].join(" "));
+    return lines.join("\n") + "\n";
+  },
+  exportProfileText() {
+    if (this.mode === "wasm") return this._cc("tracker_export_profile", []);
+    const p = this.state.profile;
+    return this.quoted(p.name) + "\n" + this.quoted(p.currency) + "\n" + p.monthlyBudget.toFixed(2) + "\n";
+  },
+  _reader(text) {
+    let i = 0;
+    const ws = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+    return {
+      num() { ws(); const m = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(text.slice(i)); if (!m) return null; i += m[0].length; return Number(m[0]); },
+      quoted() {
+        ws();
+        if (text[i] === '"') {
+          i++; let r = "";
+          while (i < text.length && text[i] !== '"') { if (text[i] === "\\" && i + 1 < text.length) i++; r += text[i++]; }
+          if (i >= text.length) return null;
+          i++; return r;
+        }
+        const m = /^\S+/.exec(text.slice(i)); if (!m) return null; i += m[0].length; return m[0];
+      }
+    };
+  },
+  // loadData() port: reads the two files and skips invalid records exactly like main.cpp
+  parseFiles(txText, profText) {
+    const profile = { name: "Default User", currency: "Rs", monthlyBudget: 0 };
+    if (profText) {
+      const lines = profText.split(/\r?\n/);
+      const n = lines[0] ? this._reader(lines[0]).quoted() : null;
+      const c = lines[1] ? this._reader(lines[1]).quoted() : null;
+      const b = parseFloat(lines[2]);
+      if (n) profile.name = n;
+      if (c) profile.currency = c;
+      if (Number.isFinite(b) && b >= 0) profile.monthlyBudget = b;
+    }
+    const list = []; let skipped = 0, broken = false;
+    if (txText) {
+      const r = this._reader(txText);
+      const n = r.num();
+      for (let k = 0; n !== null && k < n; k++) {
+        const t = { id: r.num(), type: r.quoted(), amount: r.num(), category: r.quoted(), date: r.quoted(), description: r.quoted() };
+        if (Object.values(t).some((v) => v === null)) { broken = true; break; }
+        const dup = list.some((x) => x.id === t.id);
+        if (t.id > 0 && t.amount > 0 && !dup && validDate(t.date) && (t.type === INCOME || t.type === EXPENSE)) {
+          t.date = normalizeDate(t.date); list.push(t);
+        } else skipped++;
+      }
+    }
+    return { profile, transactions: list, skipped, broken };
+  },
+  async importParsed(parsed) {                               // local mode only
+    this.state = { profile: parsed.profile, transactions: parsed.transactions };
+    return this._saveLocal();
+  }
+};
+
+// ----- extra helpers for the exhibition: demo data and "delete all" -----
+Store.importTexts = async function (tx, prof) {              // wasm mode: C++ loadData() does the checking
+  const skipped = this.wasm.ccall("tracker_import", "number", ["string", "string"], [tx, prof]);
+  this.state = JSON.parse(this._cc("tracker_call", ["GET", "/api/data", ""])).data;
+  const r = this._persistWasm();
+  return { ...r, skipped };
+};
+Store.clearAll = async function () {
+  if (this.mode !== "local") return this._post("/api/reset", {});
+  this.state.transactions = [];
+  return this._saveLocal();
+};
+Store.loadSample = async function () {                      // fills the app through the normal add functions
+  const now = new Date(), factor = [0.78, 0.9, 0.82, 0.7];
+  let r = await this.clearAll(); if (!r.ok) return r;
+  for (let back = 3; back >= 0; back--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    const mm = pad2(d.getMonth() + 1) + "-" + d.getFullYear(), maxDay = back === 0 ? now.getDate() : 28;
+    const f = factor[back], day = (n) => pad2(Math.min(n, maxDay)) + "-" + mm;
+    const rows = [[INCOME, 85000, "Salary", 1, "Monthly salary"], [EXPENSE, 25000, "Rent", 2, "House rent"],
+      [EXPENSE, 4500 * f, "Food", 4, "Groceries"], [EXPENSE, 3200 * f, "Food", 11, "Restaurant"], [EXPENSE, 6100 * f, "Food", 19, "Family dinner"],
+      [EXPENSE, 7800 * f, "Utilities", 6, "Electricity and internet"], [EXPENSE, 2500 * f, "Transport", 8, "Fuel"], [EXPENSE, 1800 * f, "Transport", 17, "Ride hailing"],
+      [EXPENSE, 9000, "Education", 10, "Semester books and fees"], [EXPENSE, 6400 * f, "Shopping", 14, "Clothes"], [EXPENSE, 2200 * f, "Health", 21, "Pharmacy"],
+      [EXPENSE, 3000 * f, "Entertainment", 24, "Cinema and snacks"]];
+    if (back > 0) rows.push([INCOME, 15000, "Freelance", 12, "Website project"]);
+    for (const [type, amount, category, dd, description] of rows) {
+      r = await this.addTransaction(type, { amount: String(Math.round(amount / 10) * 10), category, date: day(dd), description });
+      if (!r.ok) return r;
+    }
+  }
+  return this.saveBudget("70000");
+};
+
+/* script.js
+ * The user interface: reads what the person types, calls core.js (calculations)
+ * and storage.js (saving), then draws the result on the page.
+ * One file serves both pages: index.html (data-page="home") and dashboard.html.
+ */
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cur = () => Store.state.profile.currency;
+const fmt = (v) => money(v, cur());
+const txs = () => Store.state.transactions;
+const budget = () => Store.state.profile.monthlyBudget;
+
+// ---------- small UI helpers ----------
+function armed(btn, label) {               // first tap asks "tap again", second tap confirms
+  if (btn.dataset.armed === "1") { btn.dataset.armed = ""; btn.textContent = label; return true; }
+  btn.dataset.armed = "1"; btn.textContent = "Tap again to confirm";
+  setTimeout(() => { btn.dataset.armed = ""; btn.textContent = label; }, 4000);
+  return false;
+}
+let toastTimer;
+function toast(msg, kind) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show " + (kind || "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = "toast"), 3200);
+}
+function setMode() {
+  const b = $("modeBadge");
+  b.textContent = { server: "C++ server connected", wasm: "C++ engine (WebAssembly)", local: "Browser mode (JavaScript)" }[Store.mode];
+  b.className = "badge " + (Store.mode === "local" ? "warn" : "ok");
+}
+function clearErrors(root) {
+  root.querySelectorAll(".error").forEach((e) => (e.textContent = ""));
+}
+function showErrors(root, result, generalEl) {
+  clearErrors(root);
+  if (result.errors) {
+    for (const k in result.errors) {
+      const el = root.querySelector('[data-for="' + k + '"]');
+      if (el) el.textContent = result.errors[k];
+    }
+  } else if (generalEl) generalEl.textContent = result.error;
+}
+async function busy(btn, job) {           // disable a button while saving so it cannot be double-clicked
+  btn.disabled = true;
+  try { return await job(); } finally { btn.disabled = false; }
+}
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500);
+}
+
+// ---------- budgetAlert() : returns HTML for the alert box ----------
+function alertHtml(s) {
+  if (!s) return "";
+  const head = "Expenses for " + s.month + ": " + fmt(s.expenses) + " (" + s.percent.toFixed(1) + "% of budget)";
+  if (s.state === "exceeded")
+    return '<div class="alert danger"><b>BUDGET ALERT</b><span>Budget reached/exceeded by ' + fmt(s.over) + "!</span><small>" + head + "</small></div>";
+  if (s.state === "warning")
+    return '<div class="alert warn"><b>WARNING: over 80% of budget used!</b><span>Remaining: ' + fmt(s.remaining) + "</span><small>" + head + "</small></div>";
+  return '<div class="alert ok"><b>Within budget</b><span>Remaining budget: ' + fmt(s.remaining) + "</span><small>" + head + "</small></div>";
+}
+
+// ---------- tables (printHeader + displayTransaction) ----------
+function tableHtml(list, withActions) {
+  if (!list.length) return '<p class="empty">No transactions to show.</p>';
+  let h = '<div class="table-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Type</th><th class="num">Amount</th><th>Category</th><th>Date</th><th>Description</th>' +
+          (withActions ? "<th></th>" : "") + "</tr></thead><tbody>";
+  for (const t of list) {
+    const cls = t.type === INCOME ? "income" : "expense";
+    h += '<tr><td data-label="ID">' + t.id + '</td><td data-label="Type"><span class="pill ' + cls + '">' + t.type + "</span></td>" +
+         '<td data-label="Amount" class="num ' + (t.type === INCOME ? "pos" : "neg") + '">' + fmt(t.amount) + "</td>" +
+         '<td data-label="Category">' + esc(t.category) + '</td><td data-label="Date">' + t.date + "</td>" +
+         '<td data-label="Description">' + (esc(t.description) || "-") + "</td>" +
+         (withActions ? '<td class="actions"><button class="btn small ghost" data-edit="' + t.id + '">Edit</button><button class="btn small danger-ghost" data-del="' + t.id + '">Delete</button></td>' : "") + "</tr>";
+  }
+  return h + "</tbody></table></div>";
+}
+function statCards(list) {
+  return list.map((c) => '<div class="card stat ' + (c.cls || "") + '"><span class="label">' + c.label + "</span><strong>" + c.value + "</strong></div>").join("");
+}
+function catBars(rows, limit) {
+  if (!rows.length) return '<p class="empty">No expenses recorded.</p>';
+  return rows.slice(0, limit || rows.length).map((r) =>
+    '<div class="bar-row"><div class="bar-top"><span>' + esc(r.category) + "</span><span>" + fmt(r.total) + " &middot; " + r.percent.toFixed(1) +
+    '%</span></div><div class="bar"><i style="width:' + r.percent.toFixed(1) + '%"></i></div></div>').join("");
+}
+function monthChart(list) {                // simple SVG bar chart, no library needed
+  const ms = allMonths(list).slice(-6);
+  if (!ms.length) return '<p class="empty">No transactions yet.</p>';
+  const data = ms.map((m) => ({ m, i: calculateTotal(list, INCOME, m), e: calculateTotal(list, EXPENSE, m) }));
+  const max = Math.max(1, ...data.map((d) => Math.max(d.i, d.e)));
+  const W = 360, H = 190, base = 160, step = W / data.length;
+  let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Income and expenses by month" class="chart">';
+  data.forEach((d, k) => {
+    const x = k * step + step / 2, hi = (d.i / max) * 130, he = (d.e / max) * 130;
+    s += '<rect x="' + (x - 16) + '" y="' + (base - hi) + '" width="15" height="' + hi + '" rx="3" class="c-inc"><title>' + d.m + " income " + fmt(d.i) + "</title></rect>" +
+         '<rect x="' + (x + 1) + '" y="' + (base - he) + '" width="15" height="' + he + '" rx="3" class="c-exp"><title>' + d.m + " expenses " + fmt(d.e) + "</title></rect>" +
+         '<text x="' + x + '" y="' + (base + 18) + '" text-anchor="middle">' + d.m.slice(0, 3) + d.m.slice(5) + "</text>";
+  });
+  return s + '<line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" class="axis"/></svg>' +
+         '<p class="legend"><i class="c-inc"></i>Income <i class="c-exp"></i>Expenses</p>';
+}
+
+// =====================================================================
+//  HOME PAGE (index.html)
+// =====================================================================
+function initHome() {
+  const m = currentMonth(), inc = calculateTotal(txs(), INCOME, m), exp = calculateTotal(txs(), EXPENSE, m);
+  $("hName").textContent = Store.state.profile.name;
+  $("hMonth").textContent = m;
+  $("hIncome").textContent = fmt(inc);
+  $("hExpense").textContent = fmt(exp);
+  $("hBalance").textContent = fmt(inc - exp);
+  $("hRecords").textContent = txs().length + " record(s) saved";
+  $("modeNote").textContent = { server: "Connected to the C++ server (cpp/server.cpp). Data is saved in transactions.txt and profile.txt.",
+    wasm: "Your C++ code is running inside this browser as WebAssembly. Data is saved in this browser in the same text format as main.cpp.",
+    local: "The C++ engine (tracker.wasm) was not found, so the JavaScript port of the C++ logic is running. Build tracker.wasm (see README) to run real C++." }[Store.mode];
+  const demo = $("demoBtn");
+  if (demo) demo.onclick = async () => {
+    if (txs().length && !window.confirm("Replace all current transactions with demo data?")) return;
+    demo.disabled = true;
+    const r = await Store.loadSample();
+    demo.disabled = false;
+    toast(r.ok ? "Demo data loaded. Open the dashboard." : r.error, r.ok ? "ok" : "warn"); initHome();
+  };
+}
+
+// =====================================================================
+//  DASHBOARD PAGE
+// =====================================================================
+const TITLES = { dashboard: "Summary & Budget Alerts", profile: "User Profile", add: "Add Transaction", transactions: "All Transactions",
+  search: "Search Transactions", categories: "Categories", budget: "Monthly Budget", report: "Monthly Report", category: "Category Summary", save: "Save & Exit" };
+let current = "dashboard", addType = INCOME;
+
+function showView(view, type) {
+  current = view;
+  if (view === "add" && type) addType = type;
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + view));
+  document.querySelectorAll("#nav button[data-view]").forEach((b) => {
+    const on = b.dataset.view === view && (view !== "add" || b.dataset.type === addType);
+    b.classList.toggle("active", on);
+  });
+  $("pageTitle").textContent = view === "add" ? "Add " + addType.toLowerCase() : TITLES[view];
+  document.body.classList.remove("nav-open");
+  history.replaceState(null, "", "#" + (view === "add" ? "add-" + addType.toLowerCase() : view));
+  renderView();
+  window.scrollTo(0, 0);
+}
+function renderView() {
+  $("userChip").textContent = Store.state.profile.name;
+  ({ dashboard: renderDashboard, profile: renderProfile, add: renderAdd, transactions: renderTransactions,
+     search: () => {}, categories: renderCategories, budget: renderBudget, report: () => { if (lastReport === "all") showAllMonths(); else if (lastReport) showMonthReport(lastReport); },
+     category: renderCategorySummary, save: renderSave }[current])();
+  refreshCategoryList();
+}
+function refreshCategoryList() {
+  const set = new Set([...SUGGESTED.Income, ...SUGGESTED.Expense, ...txs().map((t) => t.category)]);
+  $("catList").innerHTML = [...set].map((c) => '<option value="' + esc(c) + '">').join("");
+}
+
+// ----- 11. financialSummary() -----
+function renderDashboard() {
+  const m = currentMonth(), inc = calculateTotal(txs(), INCOME, m), exp = calculateTotal(txs(), EXPENSE, m);
+  $("dIncome").textContent = fmt(inc);
+  $("dExpense").textContent = fmt(exp);
+  $("dBalance").textContent = fmt(inc - exp);
+  $("dSavings").textContent = inc > 0 ? (((inc - exp) / inc) * 100).toFixed(1) + "%" : "-";
+  $("dMonth").textContent = m;
+  const s = budgetStatus(txs(), budget(), m);
+  $("dashAlert").innerHTML = s ? alertHtml(s) : '<div class="alert info"><span>Tip: set a monthly budget (option 9) for alerts.</span></div>';
+  const g = $("gauge"), p = s ? s.percent : 0;
+  const color = !s ? "#cbd5d1" : s.state === "exceeded" ? "#c2410c" : s.state === "warning" ? "#d97706" : "#0f766e";
+  g.style.background = "conic-gradient(" + color + " " + Math.min(p, 100) * 3.6 + "deg, #e3e9e6 0deg)";
+  $("gaugePct").textContent = s ? p.toFixed(1) + "%" : "-";
+  $("gaugeText").textContent = s ? fmt(s.expenses) + " spent of " + fmt(s.budget) : "No budget has been set.";
+  $("dCategory").innerHTML = catBars(categorySummary(txs()).rows, 5);
+  $("dChart").innerHTML = monthChart(txs());
+  const recent = [...txs()].sort((a, b) => b.id - a.id).slice(0, 5);
+  $("dRecent").innerHTML = recent.length ? recent.map((t) =>
+    '<div class="recent"><div><b>' + esc(t.category) + "</b><small>" + t.date + " &middot; " + (esc(t.description) || t.type) + '</small></div><span class="' +
+    (t.type === INCOME ? "pos" : "neg") + '">' + (t.type === INCOME ? "+" : "-") + fmt(t.amount) + "</span></div>").join("")
+    : '<p class="empty">No transactions yet. Use Add Income or Add Expense.</p>';
+}
+
+// ----- 1. manageProfile() -----
+function renderProfile() {
+  const p = Store.state.profile;
+  $("pName").placeholder = p.name; $("pCurrency").placeholder = p.currency;
+  $("pName").value = ""; $("pCurrency").value = ""; $("profileError").textContent = "";
+}
+// ----- 2 / 3. addTransaction(type) -----
+function renderAdd() {
+  $("addTitle").textContent = "Add " + addType.toLowerCase();
+  $("addSubmit").textContent = "Add " + addType.toLowerCase();
+  $("nextId").textContent = generateID(txs());
+  $("typeSwitch").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.type === addType));
+  $("addForm").className = addType === INCOME ? "is-income" : "is-expense";
+  clearErrors($("addForm")); $("addError").textContent = "";
+}
+// ----- 4. viewTransactions() -----
+function renderTransactions() {
+  const t = totals(txs());
+  $("tStats").innerHTML = statCards([
+    { label: "Records", value: t.records }, { label: "Total income", value: fmt(t.income), cls: "income" },
+    { label: "Total expenses", value: fmt(t.expenses), cls: "expense" }, { label: "Net balance", value: fmt(t.balance) }]);
+  const f = $("tFilter").value;
+  const list = txs().filter((x) => !f || x.type === f);
+  $("tTable").innerHTML = txs().length ? tableHtml(list, true) : '<p class="empty">No transactions available.</p>';
+}
+// ----- 8. manageCategories() -----
+function renderCategories() {
+  const chip = (type) => (c) => '<button class="chip ' + type.toLowerCase() + '" data-cat="' + c + '" data-type="' + type + '">' + c + "</button>";
+  $("chipsIncome").innerHTML = SUGGESTED.Income.map(chip(INCOME)).join("");
+  $("chipsExpense").innerHTML = SUGGESTED.Expense.map(chip(EXPENSE)).join("");
+  const used = new Map();
+  for (const t of txs()) {
+    const k = t.type + "|" + toLower(t.category);
+    if (!used.has(k)) used.set(k, { type: t.type, category: t.category, n: 0, total: 0 });
+    const u = used.get(k); u.n++; u.total += t.amount;
+  }
+  $("catUsed").innerHTML = used.size ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Category</th><th>Type</th><th class="num">Records</th><th class="num">Total</th></tr></thead><tbody>' +
+    [...used.values()].map((u) => '<tr><td data-label="Category">' + esc(u.category) + '</td><td data-label="Type"><span class="pill ' + u.type.toLowerCase() + '">' + u.type +
+      '</span></td><td data-label="Records" class="num">' + u.n + '</td><td data-label="Total" class="num">' + fmt(u.total) + "</td></tr>").join("") + "</tbody></table></div>"
+    : '<p class="empty">No categories used yet.</p>';
+}
+// ----- 9. setBudget() -----
+function renderBudget() {
+  $("budgetNow").textContent = budget() > 0 ? fmt(budget()) : "Not set";
+  $("bAmount").value = ""; $("budgetError").textContent = "";
+}
+// ----- 12. categorySummary() -----
+function renderCategorySummary() {
+  const c = categorySummary(txs());
+  $("catSummary").innerHTML = c.rows.length ? catBars(c.rows) + '<p class="total-line">Total expenses: <b>' + fmt(c.total) + "</b></p>" : '<p class="empty">No expenses recorded.</p>';
+}
+// ----- 13. saveData() + backup -----
+function renderSave() {
+  $("saveInfo").textContent = { server: "Data lives in transactions.txt and profile.txt on the laptop running the C++ server and is saved after every change. ",
+    wasm: "The C++ engine runs in your browser. Data is saved in this browser after every change (same text format as main.cpp). ",
+    local: "Browser mode: data is saved in this browser after every change. " }[Store.mode] + txs().length + " record(s).";
+  $("importBox").hidden = Store.mode === "server";
+  $("saveMsg").textContent = "";
+}
+
+// ----- 5. searchTransaction() -----
+const PLACEHOLDERS = { 1: "Enter ID", 2: "Enter category text", 3: "MM-YYYY (e.g. 03-2026)", 4: "Enter keyword" };
+function runSearch(e) {
+  e.preventDefault();
+  const err = $("searchError"), out = $("sResults"), mode = +$("sMode").value, raw = trim($("sValue").value);
+  err.textContent = ""; out.innerHTML = "";
+  if (!txs().length) { err.textContent = "No records available."; return; }
+  let value = raw;
+  if (!raw) { err.textContent = "This field cannot be empty."; return; }
+  if (mode === 1) {
+    if (!/^\d+$/.test(raw) || +raw < 1) { err.textContent = "Invalid! Enter a number from 1 to 2147483647."; return; }
+    value = +raw;
+  }
+  if (mode === 3) {
+    value = normalizeMonth(raw);
+    if (!value) { err.textContent = "Invalid month! Use MM-YYYY (e.g. 03-2026)."; return; }
+  }
+  const r = searchTransactions(txs(), mode, value);
+  out.innerHTML = r.length ? tableHtml(r, true) + '<p class="total-line">' + r.length + " record(s) found.</p>" : '<p class="empty">No matching record found.</p>';
+}
+
+// ----- 10. monthlyReport() and allMonthsReport() -----
+let lastReport = null;                     // remembers which report is open so it can refresh after edit/delete
+function showMonthReport(month) {
+  lastReport = month;
+  const r = monthReport(txs(), month), s = budgetStatus(txs(), budget(), month);
+  $("reportOut").innerHTML =
+    '<div class="cards">' + statCards([{ label: "Month", value: month }, { label: "Total income", value: fmt(r.income), cls: "income" },
+      { label: "Total expenses", value: fmt(r.expenses), cls: "expense" }, { label: "Net balance", value: fmt(r.balance) }]) + "</div>" +
+    '<div class="card"><p>Savings rate: <b>' + (r.savingsRate === null ? "-" : r.savingsRate.toFixed(1) + "%") + "</b></p>" +
+    (s ? alertHtml(s) : '<p class="muted">No budget has been set.</p>') + "</div>" +
+    '<div class="card"><h2>Transactions</h2>' + (r.items.length ? tableHtml(r.items, true) : '<p class="empty">No transactions for this month.</p>') + "</div>";
+}
+function showAllMonths() {
+  lastReport = "all";
+  const ms = allMonths(txs());
+  if (!ms.length) { $("reportOut").innerHTML = '<div class="card"><p class="empty">No transactions yet.</p></div>'; return; }
+  $("reportOut").innerHTML = '<div class="card"><h2>All months</h2><div class="table-wrap"><table class="tbl"><thead><tr><th>Month</th><th class="num">Income</th><th class="num">Expenses</th><th class="num">Balance</th><th class="num">Budget used</th></tr></thead><tbody>' +
+    ms.map((m) => {
+      const i = calculateTotal(txs(), INCOME, m), e = calculateTotal(txs(), EXPENSE, m);
+      return '<tr><td data-label="Month"><button class="link" data-month="' + m + '">' + m + '</button></td><td data-label="Income" class="num pos">' + fmt(i) +
+        '</td><td data-label="Expenses" class="num neg">' + fmt(e) + '</td><td data-label="Balance" class="num">' + fmt(i - e) +
+        '</td><td data-label="Budget used" class="num">' + (budget() > 0 ? ((e / budget()) * 100).toFixed(1) + "%" : "-") + "</td></tr>";
+    }).join("") + "</tbody></table></div><p class='muted'>Tap a month to open its report.</p></div>";
+}
+
+// =====================================================================
+//  MODALS: Edit (6) and Delete (7)
+// =====================================================================
+let editId = null, delId = null;
+function openDialog(d) { d.showModal ? d.showModal() : d.setAttribute("open", ""); }
+function closeDialog(d) { d.close ? d.close() : d.removeAttribute("open"); }
+const findTx = (id) => txs().find((t) => t.id === id);
+const describe = (t) => "#" + t.id + " " + t.type + " " + fmt(t.amount) + " " + t.category + " " + t.date + (t.description ? " (" + t.description + ")" : "");
+
+function openEdit(id) {
+  if (!txs().length) { toast("No records to edit.", "warn"); return; }
+  editId = null;
+  $("editForm").reset(); clearErrors($("editForm")); $("eBody").hidden = true; $("eSave").hidden = true; $("eId").readOnly = false;
+  openDialog($("editDlg"));
+  if (id) { $("eId").value = id; loadEdit(); } else $("eId").focus();
+}
+function loadEdit() {
+  const raw = trim($("eId").value), err = $("editError");
+  err.textContent = "";
+  if (!/^\d+$/.test(raw) || +raw < 1) { err.textContent = "Invalid! Enter a number from 1 to 2147483647."; return; }
+  const t = findTx(+raw);
+  if (!t) { err.textContent = "Transaction ID not found."; return; }
+  editId = t.id;
+  $("eCurrent").textContent = describe(t);
+  $("eBody").hidden = false; $("eSave").hidden = false;
+  $("eAmount").focus();
+}
+async function submitEdit(e) {
+  e.preventDefault();
+  if (editId === null) { loadEdit(); return; }
+  const res = await busy($("eSave"), () => Store.editTransaction(editId, { amount: $("eAmount").value, category: $("eCategory").value, date: $("eDate").value, description: $("eDesc").value }));
+  if (!res.ok) { showErrors($("editForm"), res, $("editError")); return; }
+  closeDialog($("editDlg")); toast("Record updated successfully!", "ok"); renderView();
+  if (current === "search") runSearch(new Event("submit"));
+}
+function openDelete(id) {
+  if (!txs().length) { toast("No records available.", "warn"); return; }
+  delId = null;
+  $("delForm").reset(); $("delError").textContent = ""; $("dBody").hidden = true; $("dConfirm").hidden = true;
+  openDialog($("delDlg"));
+  if (id) { $("dId").value = id; loadDelete(); } else $("dId").focus();
+}
+function loadDelete() {
+  const raw = trim($("dId").value), err = $("delError");
+  err.textContent = "";
+  if (!/^\d+$/.test(raw) || +raw < 1) { err.textContent = "Invalid! Enter a number from 1 to 2147483647."; return; }
+  const t = findTx(+raw);
+  if (!t) { err.textContent = "Transaction not found."; return; }
+  delId = t.id; $("dCurrent").textContent = describe(t); $("dBody").hidden = false; $("dConfirm").hidden = false;
+}
+async function submitDelete(e) {
+  e.preventDefault();
+  if (delId === null) { loadDelete(); return; }
+  const res = await busy($("dConfirm"), () => Store.deleteTransaction(delId));
+  if (!res.ok) { $("delError").textContent = res.error; return; }
+  closeDialog($("delDlg")); toast("Transaction deleted successfully!", "ok"); renderView();
+  if (current === "search") runSearch(new Event("submit"));
+}
+
+// =====================================================================
+//  Start-up: connect all buttons and forms ("event listeners")
+// =====================================================================
+function initDashboard() {
+  // navigation
+  $("nav").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.action === "edit") openEdit(); else if (b.dataset.action === "delete") openDelete();
+    else showView(b.dataset.view, b.dataset.type);
+  });
+  $("menuBtn").onclick = () => document.body.classList.toggle("nav-open");
+  $("backdrop").onclick = () => document.body.classList.remove("nav-open");
+
+  // row buttons and chips anywhere on the page
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-edit],[data-del],[data-cat],[data-month]"); if (!t) return;
+    if (t.dataset.edit) openEdit(+t.dataset.edit);
+    else if (t.dataset.del) openDelete(+t.dataset.del);
+    else if (t.dataset.month) { showView("report"); $("rMonth").value = t.dataset.month; showMonthReport(t.dataset.month); }
+    else { showView("add", t.dataset.type); $("aCategory").value = t.dataset.cat; $("aAmount").focus(); }
+  });
+
+  // profile
+  $("profileForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await busy(e.submitter, () => Store.saveProfile($("pName").value, $("pCurrency").value));
+    if (!r.ok) { $("profileError").textContent = r.error; return; }
+    toast("Profile updated successfully!", "ok"); renderView();
+  };
+  // add income / expense
+  $("typeSwitch").onclick = (e) => { const b = e.target.closest("button"); if (b) showView("add", b.dataset.type); };
+  $("todayBtn").onclick = () => ($("aDate").value = todayDate());
+  $("addForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const input = { amount: $("aAmount").value, category: $("aCategory").value, date: $("aDate").value, description: $("aDesc").value };
+    const r = await busy($("addSubmit"), () => Store.addTransaction(addType, input));
+    if (!r.ok) { showErrors($("addForm"), r, $("addError")); return; }
+    clearErrors($("addForm"));
+    $("addForm").reset();
+    toast(addType + " added successfully!", "ok");
+    $("addAlert").innerHTML = addType === EXPENSE ? alertHtml(budgetStatus(txs(), budget(), getMonth(normalizeDate(input.date)))) : "";
+    $("nextId").textContent = generateID(txs());
+  };
+  // transactions + search
+  $("tFilter").onchange = renderTransactions;
+  $("sMode").onchange = () => { $("sValue").placeholder = PLACEHOLDERS[$("sMode").value]; $("sValue").inputMode = $("sMode").value === "1" ? "numeric" : "text"; };
+  $("searchForm").onsubmit = runSearch;
+  // budget
+  $("budgetForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await busy(e.submitter, () => Store.saveBudget($("bAmount").value));
+    if (!r.ok) { $("budgetError").textContent = r.error; return; }
+    toast("Budget saved successfully!", "ok"); renderView();
+  };
+  // reports
+  $("reportForm").onsubmit = (e) => {
+    e.preventDefault();
+    const raw = trim($("rMonth").value), err = $("reportError");
+    err.textContent = "";
+    const m = raw ? normalizeMonth(raw) : currentMonth();
+    if (!m) { err.textContent = "Invalid month! Use MM-YYYY (e.g. 03-2026)."; return; }
+    $("rMonth").value = m; showMonthReport(m);
+  };
+  $("allMonthsBtn").onclick = () => { $("reportError").textContent = ""; showAllMonths(); };
+  // save and exit + backup
+  $("saveExitBtn").onclick = async () => {
+    const r = await busy($("saveExitBtn"), () => Store.saveNow());
+    if (!r.ok) { $("saveMsg").className = "error"; $("saveMsg").textContent = r.error || "Error saving data!"; return; }
+    $("saveMsg").className = "success"; $("saveMsg").textContent = "Data saved successfully. Goodbye!";
+    setTimeout(() => showView("dashboard"), 1400);
+  };
+  $("demoSave").onclick = async () => {
+    if (txs().length && !armed($("demoSave"), "Load demo data")) return;
+    const r = await busy($("demoSave"), () => Store.loadSample());
+    toast(r.ok ? "Demo data loaded." : r.error, r.ok ? "ok" : "warn"); renderView();
+  };
+  $("clearAll").onclick = async () => {
+    if (!armed($("clearAll"), "Delete all transactions")) return;
+    const r = await busy($("clearAll"), () => Store.clearAll());
+    toast(r.ok ? "All transactions deleted." : r.error, r.ok ? "ok" : "warn"); renderView();
+  };
+  $("expTx").onclick = () => download("transactions.txt", Store.exportTransactionsText());
+  $("expProf").onclick = () => download("profile.txt", Store.exportProfileText());
+  $("impBtn").onclick = async () => {
+    const f1 = $("impTx").files[0], f2 = $("impProf").files[0];
+    if (!f1) { toast("Choose a transactions.txt file first.", "warn"); return; }
+    if (Store.mode === "wasm") {                       // C++ loadData() validates the files
+      if (!window.confirm("Replace the current data with the imported files?")) return;
+      const w = await Store.importTexts(await f1.text(), f2 ? await f2.text() : "");
+      toast(w.ok ? (w.skipped ? "Warning: " + w.skipped + " invalid record(s) skipped." : "Import complete.") : w.error, w.ok && !w.skipped ? "ok" : "warn");
+      renderView(); return;
+    }
+    const p = Store.parseFiles(await f1.text(), f2 ? await f2.text() : "");
+    if (!window.confirm("Replace the current data with " + p.transactions.length + " imported record(s)?")) return;
+    const r = await Store.importParsed(p);
+    toast(r.ok ? (p.skipped ? "Warning: " + p.skipped + " invalid record(s) skipped." : "Import complete.") : r.error, r.ok && !p.skipped ? "ok" : "warn");
+    renderView();
+  };
+
+  // modals
+  $("eLoad").onclick = loadEdit; $("editForm").onsubmit = submitEdit;
+  $("dLoad").onclick = loadDelete; $("delForm").onsubmit = submitDelete;
+  document.querySelectorAll("dialog").forEach((d) => {
+    d.addEventListener("click", (e) => { if (e.target === d || e.target.hasAttribute("data-close")) { closeDialog(d); if (d.id === "delDlg" && delId !== null) toast("Deletion cancelled."); } });
+  });
+
+  // open the view named in the address (#transactions, #add-expense ...)
+  const h = location.hash.slice(1);
+  if (h.startsWith("add-")) showView("add", h.endsWith("expense") ? EXPENSE : INCOME);
+  else showView(TITLES[h] ? h : "dashboard");
+}
+
+// ---------- program start (like main() in C++) ----------
+(async function main() {
+  await Store.init();                      // loadData()
+  try {                                    // first visit: fill the app with demo data so it looks complete
+    if (!txs().length && !localStorage.getItem("pet.demo.seeded")) { await Store.loadSample(); localStorage.setItem("pet.demo.seeded", "1"); }
+  } catch (e) {}
+  setMode();
+  if (document.body.dataset.page === "home") initHome(); else initDashboard();
+})();
+
+</script>
+</body>
+</html>
